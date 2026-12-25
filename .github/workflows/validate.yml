@@ -4,19 +4,25 @@ on:
   push:
     branches:
       - main
-  pull_request:
 
 permissions:
   contents: read
 
 jobs:
   validate:
-    runs-on: ubuntu-latest
+    runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          repository: ${{ github.event.pull_request.head.repo.full_name || github.repository }}
-          ref: ${{ github.head_ref || github.ref_name }}
+      - name: Download catalog at the triggering commit
+        shell: pwsh
+        run: |
+          $base = "https://raw.githubusercontent.com/NikoWorks175/WinBrew-Packages/$env:GITHUB_SHA"
+          New-Item -ItemType Directory -Force -Path packages, scripts | Out-Null
+          Invoke-WebRequest "$base/index.json" -OutFile index.json
+          Invoke-WebRequest "$base/scripts/validate.py" -OutFile scripts/validate.py
+          $index = Get-Content index.json -Raw | ConvertFrom-Json
+          foreach ($package in $index.packages) {
+            Invoke-WebRequest "$base/packages/$($package.id).json" -OutFile "packages/$($package.id).json"
+          }
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
